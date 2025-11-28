@@ -210,6 +210,8 @@ const schema: WithContext<Thing> = {
     import Papa from 'papaparse';
     import * as XLSX from 'xlsx';
 
+    const API_URL = import.meta.env.PUBLIC_API_URL || 'http://localhost:8000';
+
     // File upload functionality with parsing
     const container = document.getElementById('file-upload-container');
     if (container) {
@@ -235,20 +237,52 @@ const schema: WithContext<Thing> = {
         </div>
         <div id="loading" class="hidden mt-6 text-center">
           <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-teal-700"></div>
-          <p class="text-sm text-slate-600 mt-2">Procesando archivo...</p>
+          <p id="loading-text" class="text-sm text-slate-600 mt-2">Procesando archivo...</p>
         </div>
-        <button id="upload-btn" class="hidden mt-6 w-full bg-teal-800 text-white px-6 py-3 rounded-lg font-medium hover:bg-teal-700 transition-colors">
-          Continuar a Configurar Análisis
-        </button>
+        
+        <!-- TAREA 1.1: Análisis de Calidad de Datos -->
+        <div id="quality-report" class="hidden mt-6">
+          <!-- Se llenará dinámicamente -->
+        </div>
+
+        <!-- TAREA 2.2: Modo Quick Start -->
+        <div id="action-buttons" class="hidden mt-6 space-y-4">
+          <!-- Quick Start Button -->
+          <button id="quick-start-btn" class="w-full bg-gradient-to-r from-teal-600 to-teal-700 text-white px-6 py-4 rounded-lg font-medium hover:from-teal-700 hover:to-teal-800 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+            <div class="flex items-center justify-center gap-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <div class="text-left">
+                <div class="text-lg font-bold">🚀 Análisis Rápido (Recomendado)</div>
+                <div class="text-xs font-normal opacity-90">Configuración automática + resultados en segundos</div>
+              </div>
+            </div>
+          </button>
+          
+          <!-- Manual Configuration Button -->
+          <button id="manual-config-btn" class="w-full bg-white border-2 border-slate-300 text-slate-700 px-6 py-3 rounded-lg font-medium hover:border-teal-500 hover:text-teal-700 transition-colors">
+            <div class="flex items-center justify-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+              </svg>
+              <span>Configuración Avanzada</span>
+            </div>
+          </button>
+        </div>
       `;
 
       const fileInput = document.getElementById('file-input') as HTMLInputElement;
-      const uploadBtn = document.getElementById('upload-btn') as HTMLButtonElement;
+      const actionButtons = document.getElementById('action-buttons') as HTMLElement;
+      const quickStartBtn = document.getElementById('quick-start-btn') as HTMLButtonElement;
+      const manualConfigBtn = document.getElementById('manual-config-btn') as HTMLButtonElement;
       const fileInfo = document.getElementById('file-info') as HTMLElement;
       const dropZone = document.getElementById('drop-zone') as HTMLElement;
       const loading = document.getElementById('loading') as HTMLElement;
+      const loadingText = document.getElementById('loading-text') as HTMLElement;
       let parsedData: any[] = [];
       let selectedFile: File | null = null;
+      let numericColumns: string[] = [];
 
       // Drag and drop handlers
       dropZone?.addEventListener('dragover', (e) => {
@@ -279,7 +313,7 @@ const schema: WithContext<Thing> = {
       function processFile(file: File) {
         selectedFile = file;
         loading.classList.remove('hidden');
-        uploadBtn.classList.add('hidden');
+        dropZone.classList.add('hidden');
 
         const fileExtension = file.name.split('.').pop()?.toLowerCase();
 
@@ -295,6 +329,7 @@ const schema: WithContext<Thing> = {
             error: (error) => {
               alert(`Error al procesar CSV: ${error.message}`);
               loading.classList.add('hidden');
+              dropZone.classList.remove('hidden');
             }
           });
         } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
@@ -310,11 +345,13 @@ const schema: WithContext<Thing> = {
           reader.onerror = () => {
             alert('Error al leer el archivo Excel');
             loading.classList.add('hidden');
+            dropZone.classList.remove('hidden');
           };
           reader.readAsArrayBuffer(file);
         } else {
           alert('Formato de archivo no soportado');
           loading.classList.add('hidden');
+          dropZone.classList.remove('hidden');
         }
       }
 
@@ -323,18 +360,20 @@ const schema: WithContext<Thing> = {
         
         if (!parsedData || parsedData.length === 0) {
           alert('El archivo está vacío o no contiene datos válidos');
+          dropZone.classList.remove('hidden');
           return;
         }
 
         // Detectar columnas numéricas
         const columns = Object.keys(parsedData[0] || {});
-        const numericColumns = columns.filter(col => {
+        numericColumns = columns.filter(col => {
           const sample = parsedData[0][col];
           return typeof sample === 'number';
         });
 
         if (numericColumns.length < 2) {
           alert('El archivo debe contener al menos 2 columnas numéricas para el análisis de clustering');
+          dropZone.classList.remove('hidden');
           return;
         }
 
@@ -352,10 +391,221 @@ const schema: WithContext<Thing> = {
             <p class="text-xs text-slate-400">${numericColumns.join(', ')}</p>
           </div>
         `;
-        uploadBtn.classList.remove('hidden');
+        
+        // TAREA 1.1: Cargar análisis de calidad
+        loadDataQuality();
+        
+        actionButtons.classList.remove('hidden');
       }
 
-      uploadBtn?.addEventListener('click', () => {
+      // TAREA 1.1: Función para cargar análisis de calidad
+      async function loadDataQuality() {
+        try {
+          const qualityResponse = await fetch(`${API_URL}/data-quality`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              dataset: parsedData,
+              columns: numericColumns
+            })
+          });
+
+          if (!qualityResponse.ok) {
+            return; // Silenciosamente fallar si no hay backend
+          }
+
+          const qualityData = await qualityResponse.json();
+          
+          if (qualityData.success && qualityData.quality) {
+            const quality = qualityData.quality;
+            const qualityReport = document.getElementById('quality-report');
+            
+            if (qualityReport) {
+              const scoreColor = quality.overall_score >= 70 ? 'green' : quality.overall_score >= 50 ? 'amber' : 'red';
+              const scoreBg = quality.overall_score >= 70 ? 'bg-green-50' : quality.overall_score >= 50 ? 'bg-amber-50' : 'bg-red-50';
+              const scoreBorder = quality.overall_score >= 70 ? 'border-green-200' : quality.overall_score >= 50 ? 'border-amber-200' : 'border-red-200';
+              const scoreText = quality.overall_score >= 70 ? 'text-green-800' : quality.overall_score >= 50 ? 'text-amber-800' : 'text-red-800';
+              
+              qualityReport.innerHTML = `
+                <div class="${scoreBg} ${scoreBorder} border rounded-lg p-6">
+                  <div class="flex items-start justify-between mb-4">
+                    <div>
+                      <h3 class="font-semibold ${scoreText} mb-1">📊 Análisis de Calidad de Datos</h3>
+                      <p class="text-sm ${scoreText} opacity-80">Score de calidad: <strong>${quality.overall_score.toFixed(0)}/100</strong></p>
+                    </div>
+                    <div class="text-3xl font-bold ${scoreText}">${quality.overall_score.toFixed(0)}</div>
+                  </div>
+                  
+                  ${quality.recommendations && quality.recommendations.length > 0 ? `
+                    <div class="mb-4">
+                      <p class="text-sm font-medium ${scoreText} mb-2">Recomendación principal:</p>
+                      <p class="text-sm ${scoreText}">${quality.recommendations[0]}</p>
+                    </div>
+                  ` : ''}
+                  
+                  ${quality.warnings && quality.warnings.length > 0 ? `
+                    <div class="mt-4 space-y-2">
+                      <p class="text-sm font-medium ${scoreText}">Advertencias detectadas:</p>
+                      <ul class="text-xs ${scoreText} space-y-1 list-disc list-inside">
+                        ${quality.warnings.slice(0, 3).map((w: string) => `<li>${w}</li>`).join('')}
+                      </ul>
+                    </div>
+                  ` : ''}
+                  
+                  <div class="mt-4 text-xs ${scoreText} opacity-70">
+                    <p>Total: ${quality.summary.total_rows} filas • ${quality.summary.total_columns} columnas</p>
+                    ${quality.summary.missing_values_total > 0 ? `<p>Valores faltantes: ${quality.summary.missing_values_total}</p>` : ''}
+                    ${quality.summary.outliers_total > 0 ? `<p>Outliers detectados: ${quality.summary.outliers_total}</p>` : ''}
+                  </div>
+                </div>
+              `;
+              
+              qualityReport.classList.remove('hidden');
+            }
+          }
+        } catch (error) {
+          console.error('Error al cargar análisis de calidad:', error);
+          // No mostrar error al usuario, simplemente no mostrar el reporte
+        }
+      }
+
+      // Función para reducir tamaño de datos para sessionStorage
+      function sampleDataForStorage(dataWithClusters: any, maxSamples: number = 3000) {
+        if (!dataWithClusters || !dataWithClusters.data || !dataWithClusters.labels) {
+          return dataWithClusters;
+        }
+        
+        const data = dataWithClusters.data;
+        const labels = dataWithClusters.labels;
+        const columns = dataWithClusters.columns;
+        
+        if (data.length <= maxSamples) {
+          return dataWithClusters;
+        }
+        
+        const clusterCounts: { [key: number]: number[] } = {};
+        labels.forEach((label: number, idx: number) => {
+          if (!clusterCounts[label]) {
+            clusterCounts[label] = [];
+          }
+          clusterCounts[label].push(idx);
+        });
+        
+        const sampledIndices: number[] = [];
+        const totalSamples = Math.min(maxSamples, data.length);
+        
+        Object.keys(clusterCounts).forEach(clusterLabel => {
+          const clusterIndices = clusterCounts[parseInt(clusterLabel)];
+          const clusterProportion = clusterIndices.length / data.length;
+          const clusterSamples = Math.max(1, Math.floor(totalSamples * clusterProportion));
+          const shuffled = [...clusterIndices].sort(() => Math.random() - 0.5);
+          sampledIndices.push(...shuffled.slice(0, clusterSamples));
+        });
+        
+        if (sampledIndices.length < totalSamples) {
+          const remaining = totalSamples - sampledIndices.length;
+          const allIndices = Array.from({ length: data.length }, (_, i) => i);
+          const unusedIndices = allIndices.filter(idx => !sampledIndices.includes(idx));
+          const shuffled = unusedIndices.sort(() => Math.random() - 0.5);
+          sampledIndices.push(...shuffled.slice(0, remaining));
+        }
+        
+        sampledIndices.sort((a, b) => a - b);
+        
+        return {
+          data: sampledIndices.map(idx => data[idx]),
+          labels: sampledIndices.map(idx => labels[idx]),
+          columns: columns,
+          sampleInfo: {
+            originalSize: data.length,
+            sampledSize: sampledIndices.length,
+            isSampled: true
+          }
+        };
+      }
+
+      // TAREA 2.2: Quick Start - Análisis rápido automático
+      quickStartBtn?.addEventListener('click', async () => {
+        if (parsedData.length === 0) return;
+
+        try {
+          loading.classList.remove('hidden');
+          loadingText.textContent = 'Analizando datos automáticamente...';
+          actionButtons.classList.add('hidden');
+
+          // Llamar al backend para obtener configuración óptima
+          const quickStartResponse = await fetch(`${API_URL}/quick-start`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              dataset: parsedData,
+              columns: numericColumns
+            })
+          });
+
+          if (!quickStartResponse.ok) {
+            throw new Error('Error al obtener configuración automática');
+          }
+
+          const quickStartData = await quickStartResponse.json();
+          const autoConfig = quickStartData.config;
+
+          loadingText.textContent = `Ejecutando ${autoConfig.algorithm.toUpperCase()} con configuración óptima...`;
+
+          // Ejecutar análisis con configuración automática
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 minutos timeout
+          
+          const analyzeResponse = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              dataset: parsedData,
+              algorithm: autoConfig.algorithm,
+              config: {
+                selectedColumns: autoConfig.selectedColumns,
+                autoMode: true
+              }
+            }),
+            signal: controller.signal
+          }).finally(() => {
+            clearTimeout(timeoutId);
+          });
+
+          if (!analyzeResponse.ok) {
+            throw new Error('Error en el análisis de clustering');
+          }
+
+          const result = await analyzeResponse.json();
+
+          if (result.success) {
+            // Muestrear datos para evitar exceder límite de sessionStorage
+            const sampledData = sampleDataForStorage(result.results.data_with_clusters, 3000);
+            
+            // Guardar resultados en sessionStorage
+            sessionStorage.setItem('clustering_results', JSON.stringify(result.results));
+            sessionStorage.setItem('clustering_algorithm', autoConfig.algorithm);
+            sessionStorage.setItem('clustering_selected_vars', JSON.stringify(autoConfig.selectedColumns));
+            sessionStorage.setItem('clustering_auto_mode', 'true');
+            sessionStorage.setItem('clustering_data_with_labels', JSON.stringify(sampledData));
+
+            // Redirigir directamente a resultados
+            window.location.href = '/about';
+          } else {
+            throw new Error(result.error || 'Error desconocido en el análisis');
+          }
+
+        } catch (error) {
+          console.error('Error en Quick Start:', error);
+          alert(`Error: ${error instanceof Error ? error.message : 'Error desconocido'}`);
+          loading.classList.add('hidden');
+          loadingText.textContent = 'Procesando archivo...';
+          actionButtons.classList.remove('hidden');
+        }
+      });
+
+      // Configuración manual - ir a página de configuración
+      manualConfigBtn?.addEventListener('click', () => {
         if (parsedData.length > 0) {
           window.location.href = '/downloads/editions';
         }

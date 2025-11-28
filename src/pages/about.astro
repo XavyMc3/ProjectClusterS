@@ -4,6 +4,7 @@ import type { WithContext, Thing } from "schema-dts";
 import { ScatterPlot } from "@visualizations/ScatterPlot";
 import { ClusterBarChart } from "@visualizations/ClusterBarChart";
 import { VariableDistribution } from "@visualizations/VariableDistribution";
+import { RecommendationsPanelWrapper } from "@visualizations/RecommendationsPanelWrapper";
 
 // Resultados de ejemplo (mock)
 const mockResults = {
@@ -107,40 +108,85 @@ const schema: WithContext<Thing> = {
 
       <!-- Métricas de Calidad -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-        <div class="bg-white border border-slate-200 rounded-lg p-6">
+        <div class="bg-white border border-slate-200 rounded-lg p-6 relative group">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-medium text-slate-600">Silhouette Score</h3>
             <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">Bueno</span>
           </div>
           <p class="text-3xl font-bold text-slate-900" data-silhouette>{mockResults.metrics.silhouette_score.toFixed(3)}</p>
           <p class="text-xs text-slate-500 mt-1">Mayor es mejor (max: 1.0)</p>
+          <!-- TAREA 4.2: Tooltip con explicación simple -->
+          <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div class="bg-slate-900 text-white text-xs rounded-lg p-3 shadow-xl max-w-xs z-50 pointer-events-none">
+              <p class="font-semibold mb-1">¿Qué es el Silhouette Score?</p>
+              <p class="mb-2">Mide qué tan bien separados están los grupos. Valores:</p>
+              <ul class="space-y-1 text-xs">
+                <li>• <strong>&gt;0.5:</strong> Grupos bien definidos ✅</li>
+                <li>• <strong>0.3-0.5:</strong> Separación aceptable ⚠️</li>
+                <li>• <strong>&lt;0.3:</strong> Grupos poco claros ❌</li>
+              </ul>
+            </div>
+          </div>
         </div>
 
-        <div class="bg-white border border-slate-200 rounded-lg p-6">
+        <div class="bg-white border border-slate-200 rounded-lg p-6 relative group">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-medium text-slate-600">Davies-Bouldin</h3>
             <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">Bueno</span>
           </div>
           <p class="text-3xl font-bold text-slate-900" data-davies-bouldin>{mockResults.metrics.davies_bouldin_score.toFixed(3)}</p>
           <p class="text-xs text-slate-500 mt-1">Menor es mejor</p>
+          <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div class="bg-slate-900 text-white text-xs rounded-lg p-3 shadow-xl max-w-xs z-50 pointer-events-none">
+              <p class="font-semibold mb-1">¿Qué es Davies-Bouldin?</p>
+              <p class="mb-2">Mide qué tan separados están los grupos. Valores:</p>
+              <ul class="space-y-1 text-xs">
+                <li>• <strong>&lt;1.0:</strong> Grupos muy separados ✅</li>
+                <li>• <strong>1.0-2.0:</strong> Separación aceptable ⚠️</li>
+                <li>• <strong>&gt;2.0:</strong> Grupos muy cercanos ❌</li>
+              </ul>
+            </div>
+          </div>
         </div>
 
-        <div class="bg-white border border-slate-200 rounded-lg p-6">
+        <div class="bg-white border border-slate-200 rounded-lg p-6 relative group">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-medium text-slate-600">Calinski-Harabasz</h3>
             <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">Bueno</span>
           </div>
           <p class="text-3xl font-bold text-slate-900" data-calinski>{mockResults.metrics.calinski_harabasz_score.toFixed(1)}</p>
           <p class="text-xs text-slate-500 mt-1">Mayor es mejor</p>
+          <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div class="bg-slate-900 text-white text-xs rounded-lg p-3 shadow-xl max-w-xs z-50 pointer-events-none">
+              <p class="font-semibold mb-1">¿Qué es Calinski-Harabasz?</p>
+              <p class="mb-2">Mide la relación entre separación y compacidad. Valores:</p>
+              <ul class="space-y-1 text-xs">
+                <li>• <strong>Alto:</strong> Grupos compactos y separados ✅</li>
+                <li>• <strong>Medio:</strong> Separación moderada ⚠️</li>
+                <li>• <strong>Bajo:</strong> Grupos poco definidos ❌</li>
+              </ul>
+            </div>
+          </div>
         </div>
 
-        <div class="bg-white border border-slate-200 rounded-lg p-6">
+        <div class="bg-white border border-slate-200 rounded-lg p-6 relative group">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-medium text-slate-600">Inercia</h3>
             <span class="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">Info</span>
           </div>
           <p class="text-3xl font-bold text-slate-900" data-inertia>{mockResults.metrics.inertia.toFixed(0)}</p>
           <p class="text-xs text-slate-500 mt-1">Suma de distancias</p>
+          <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div class="bg-slate-900 text-white text-xs rounded-lg p-3 shadow-xl max-w-xs z-50 pointer-events-none">
+              <p class="font-semibold mb-1">¿Qué es la Inercia?</p>
+              <p class="mb-2">Suma de distancias de cada punto a su centro de cluster. Valores:</p>
+              <ul class="space-y-1 text-xs">
+                <li>• <strong>Bajo:</strong> Puntos cercanos a sus centros ✅</li>
+                <li>• <strong>Alto:</strong> Puntos dispersos dentro de clusters ⚠️</li>
+              </ul>
+              <p class="mt-2 text-xs opacity-80">Solo para K-Means</p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -159,51 +205,24 @@ const schema: WithContext<Thing> = {
         </div>
       </div>
 
-      <!-- Estadísticas por Cluster -->
+      <!-- TAREA 3.2: Insights Automáticos -->
+      <div id="insights-section" class="mb-12 hidden">
+        <h2 class="text-2xl font-semibold text-slate-900 mb-6 flex items-center gap-3">
+          <svg class="w-7 h-7 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+          Insights Automáticos
+        </h2>
+        <div id="insights-container" class="space-y-4">
+          <!-- Se llenará dinámicamente con JavaScript -->
+        </div>
+      </div>
+
+      <!-- TAREA 3.1: Estadísticas por Cluster con Nombres Automáticos -->
       <div class="mb-12">
         <h2 class="text-2xl font-semibold text-slate-900 mb-6">Análisis por Segmento</h2>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {mockResults.clusterStats.map((cluster, idx) => (
-            <div class="bg-white border-2 border-teal-500 rounded-lg p-6">
-              <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-slate-900">{cluster.name}</h3>
-                <span class="text-2xl font-bold text-teal-700">#{cluster.label}</span>
-              </div>
-              
-              <div class="mb-4 p-3 bg-teal-50 rounded-lg">
-                <div class="flex items-center justify-between">
-                  <span class="text-sm text-slate-600">Clientes</span>
-                  <span class="text-xl font-bold text-slate-900">{cluster.size}</span>
-                </div>
-                <div class="mt-1 text-xs text-slate-500">
-                  {cluster.percentage.toFixed(1)}% del total
-                </div>
-              </div>
-
-              <div class="space-y-3">
-                <div>
-                  <div class="flex justify-between text-sm mb-1">
-                    <span class="text-slate-600">Edad promedio</span>
-                    <span class="font-medium text-slate-900">{cluster.edad_mean.toFixed(1)} años</span>
-                  </div>
-                </div>
-                
-                <div>
-                  <div class="flex justify-between text-sm mb-1">
-                    <span class="text-slate-600">Ingresos anuales</span>
-                    <span class="font-medium text-slate-900">${cluster.ingresos_anuales_mean.toLocaleString()}</span>
-                  </div>
-                </div>
-                
-                <div>
-                  <div class="flex justify-between text-sm mb-1">
-                    <span class="text-slate-600">Gasto mensual</span>
-                    <span class="font-medium text-slate-900">${cluster.gasto_mensual_mean.toFixed(0)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
+        <div id="clusters-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Se llenará dinámicamente con JavaScript usando los nombres automáticos -->
         </div>
       </div>
 
@@ -220,6 +239,11 @@ const schema: WithContext<Thing> = {
       <!-- Distribución por Variable -->
       <div class="mb-12">
         <VariableDistribution client:load />
+      </div>
+
+      <!-- Recomendaciones Inteligentes con IA -->
+      <div class="mb-12">
+        <RecommendationsPanelWrapper client:load />
       </div>
 
       <!-- Acciones -->
@@ -329,11 +353,116 @@ const schema: WithContext<Thing> = {
         }
       }
 
-      // Update cluster stats if available
+      // TAREA 3.2: Renderizar insights automáticos
+      if (results.insights && results.insights.length > 0) {
+        const insightsSection = document.getElementById('insights-section');
+        const insightsContainer = document.getElementById('insights-container');
+        
+        if (insightsContainer) {
+          const insightTypeColors = {
+            'success': { bg: 'bg-green-50', border: 'border-green-200', text: 'text-green-800', iconColor: 'text-green-600' },
+            'info': { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-800', iconColor: 'text-blue-600' },
+            'warning': { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', iconColor: 'text-amber-600' },
+            'error': { bg: 'bg-red-50', border: 'border-red-200', text: 'text-red-800', iconColor: 'text-red-600' },
+            'tip': { bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-800', iconColor: 'text-purple-600' }
+          };
+          
+          insightsContainer.innerHTML = results.insights.map((insight: any) => {
+            const colors = insightTypeColors[insight.type as keyof typeof insightTypeColors] || insightTypeColors.info;
+            
+            // TAREA 3.3: Mostrar recomendaciones con acciones si están disponibles
+            const actionsHtml = insight.actions && insight.actions.length > 0 ? `
+              <div class="mt-3 pt-3 border-t ${colors.border}">
+                <p class="text-xs font-medium ${colors.text} mb-2">Acciones recomendadas:</p>
+                <ul class="space-y-1">
+                  ${insight.actions.map((action: string) => `
+                    <li class="text-xs ${colors.text} flex items-start gap-2">
+                      <span class="mt-0.5">•</span>
+                      <span>${action}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+            ` : '';
+            
+            return `
+              <div class="${colors.bg} ${colors.border} border rounded-lg p-5">
+                <div class="flex items-start gap-3">
+                  <span class="text-2xl">${insight.icon || 'ℹ️'}</span>
+                  <div class="flex-1">
+                    <h4 class="font-semibold ${colors.text} mb-2">${insight.title}</h4>
+                    <p class="text-sm ${colors.text}">${insight.message}</p>
+                    ${actionsHtml}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+          
+          insightsSection?.classList.remove('hidden');
+        }
+      }
+
+      // TAREA 3.1: Renderizar cluster stats con nombres automáticos
       if (results.cluster_stats && results.cluster_stats.length > 0) {
-        console.log('Resultados reales cargados:', results);
-        // Aquí podrías actualizar las cards de clusters con datos reales
-        // Por ahora mantenemos los datos mock en la visualización
+        const clustersGrid = document.getElementById('clusters-grid');
+        const clusterNames = results.cluster_names || [];
+        
+        if (clustersGrid) {
+          clustersGrid.innerHTML = results.cluster_stats
+            .filter((cluster: any) => cluster.label !== -1) // Excluir ruido
+            .map((cluster: any) => {
+              // Buscar nombre automático
+              const nameInfo = clusterNames.find((n: any) => n.cluster === cluster.label);
+              const clusterName = nameInfo?.name || `Cluster ${cluster.label}`;
+              const clusterDescription = nameInfo?.description || '';
+              
+              // Obtener las variables
+              const variableStats = Object.keys(cluster)
+                .filter(key => key.endsWith('_mean') && cluster[key] !== undefined)
+                .map(key => {
+                  const varName = key.replace('_mean', '');
+                  const mean = cluster[key];
+                  const std = cluster[`${varName}_std`];
+                  return { varName, mean, std };
+                });
+              
+              return `
+                <div class="bg-white border-2 border-teal-500 rounded-lg p-6 hover:shadow-lg transition-shadow">
+                  <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg font-semibold text-slate-900">${clusterName}</h3>
+                    <span class="text-2xl font-bold text-teal-700">#${cluster.label}</span>
+                  </div>
+                  
+                  ${clusterDescription ? `
+                    <p class="text-xs text-slate-600 mb-4 italic">${clusterDescription}</p>
+                  ` : ''}
+                  
+                  <div class="mb-4 p-3 bg-teal-50 rounded-lg">
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm text-slate-600">Elementos</span>
+                      <span class="text-xl font-bold text-slate-900">${cluster.size}</span>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">
+                      ${cluster.percentage.toFixed(1)}% del total
+                    </div>
+                  </div>
+
+                  <div class="space-y-2">
+                    ${variableStats.slice(0, 5).map(({ varName, mean }) => `
+                      <div class="flex justify-between text-sm">
+                        <span class="text-slate-600 capitalize">${varName.replace(/_/g, ' ')}</span>
+                        <span class="font-medium text-slate-900">${mean.toFixed(2)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('');
+        }
+        
+        console.log('✅ Clusters renderizados con nombres automáticos');
+        console.log('✅ Insights renderizados:', results.insights?.length || 0);
       }
     }
   </script>

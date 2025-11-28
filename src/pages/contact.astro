@@ -4,21 +4,21 @@ import Icon from "@ui/icons/Icon.astro";
 import ContactForm from "@ui/forms/ContactForm.astro";
 import type { WithContext, Thing } from "schema-dts";
 
-const addressHeading = "Our address:";
-const emailHeading = "Contact us by email:";
-const knowledgeBaseHeading = "Knowledge base";
+const addressHeading = "Nuestra dirección:";
+const emailHeading = "Contáctanos por correo electrónico:";
+const knowledgeBaseHeading = "Recursos del Proyecto";
 
 const contactDetails = {
-  addressLine1: "1234 1st Ave Ste 300",
-  addressLine2: "Seattle, WA 98104, USA",
-  phone: "1 (833) 328-2669",
-  email: "info@datanova.com",
+  addressLine1: "",
+  addressLine2: "Cochabamba, Bolivia",
+  phone: "",
+  email: "info@proyecto.com",
 };
 
 const knowledgeBaseDetails = {
-  description: "Browse through all of our knowledge base articles.",
-  linkText: "Search the knowledge base",
-  linkUrl: "/support/knowledge-base",
+  description: "Consulta la documentación y recursos disponibles del proyecto.",
+  linkText: "Ver documentación del proyecto",
+  linkUrl: "https://github.com/XavyMc3/ProjectCluster",
 };
 
 // Content for the page title and subtitle
@@ -77,8 +77,12 @@ const schema: WithContext<Thing> = {
             <h4 class="font-semibold text-slate-600">{addressHeading}</h4>
 
             <address class="mt-1 text-sm not-italic text-slate-500">
-              {contactDetails.addressLine1}
-              <br />
+              {contactDetails.addressLine1 && (
+                <>
+                  {contactDetails.addressLine1}
+                  <br />
+                </>
+              )}
               {contactDetails.addressLine2}
             </address>
           </div>
@@ -109,6 +113,8 @@ const schema: WithContext<Thing> = {
               <a
                 class="group inline-flex items-center gap-x-2 text-sm font-medium text-slate-600 decoration-2 transition duration-300 hover:underline focus:underline focus:outline-hidden"
                 href={knowledgeBaseDetails.linkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
               >
                 {knowledgeBaseDetails.linkText}
                 <Icon name="chevronRight" />

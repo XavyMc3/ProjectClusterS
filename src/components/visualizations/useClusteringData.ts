@@ -1,11 +1,19 @@
 import { useState, useEffect } from 'react';
 import type { ClusteringData, ClusterStats, ClusterMetrics } from './types';
 
+interface ClusterName {
+  cluster: number;
+  name: string;
+  description: string;
+  characteristics: string[];
+}
+
 interface ClusteringDataHook {
   data: ClusteringData | null;
   stats: ClusterStats[];
   metrics: ClusterMetrics;
   algorithm: string;
+  clusterNames: ClusterName[];
   loading: boolean;
   error: string | null;
 }
@@ -23,6 +31,7 @@ export function useClusteringData(): ClusteringDataHook {
   const [stats, setStats] = useState<ClusterStats[]>([]);
   const [metrics, setMetrics] = useState<ClusterMetrics>({});
   const [algorithm, setAlgorithm] = useState<string>('');
+  const [clusterNames, setClusterNames] = useState<ClusterName[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,11 +70,13 @@ export function useClusteringData(): ClusteringDataHook {
       setStats(results.cluster_stats || []);
       setMetrics(results.metrics || {});
       setAlgorithm(algoRaw || 'kmeans');
+      setClusterNames(results.cluster_names || []);
       
       console.log('✅ useClusteringData: Datos cargados exitosamente');
       console.log(`   - ${clusteringData.data.length} puntos`);
       console.log(`   - ${clusteringData.columns.length} variables`);
       console.log(`   - ${results.cluster_stats?.length || 0} clusters`);
+      console.log(`   - ${results.cluster_names?.length || 0} nombres de clusters`);
 
     } catch (err) {
       console.error('❌ Error al cargar datos de clustering:', err);
@@ -75,6 +86,6 @@ export function useClusteringData(): ClusteringDataHook {
     }
   }, []);
 
-  return { data, stats, metrics, algorithm, loading, error };
+  return { data, stats, metrics, algorithm, clusterNames, loading, error };
 }
 

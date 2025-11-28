@@ -24,4 +24,6 @@ export { ErrorMessage } from './ErrorMessage';
 export { ScatterPlot } from './ScatterPlot';
 export { ClusterBarChart } from './ClusterBarChart';
 export { VariableDistribution } from './VariableDistribution';
+export { RecommendationsPanel } from './RecommendationsPanel';
+export { RecommendationsPanelWrapper } from './RecommendationsPanelWrapper';
 

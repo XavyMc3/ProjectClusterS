@@ -1,0 +1,27 @@
+services:
+  # Backend Flask Service
+  - type: web
+    name: datanova-backend
+    runtime: python
+    plan: free
+    buildCommand: cd python-backend && pip install -r requirements.txt
+    startCommand: cd python-backend && gunicorn app:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.0
+      - key: GROQ_API_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+    healthCheckPath: /health
+
+  # Frontend Astro Static Site
+  - type: web
+    name: datanova-frontend
+    runtime: static
+    plan: free
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: PUBLIC_API_URL
+        sync: false

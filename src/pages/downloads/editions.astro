@@ -61,6 +61,27 @@ const seo = {
         </div>
       </div>
 
+      <!-- TAREA 1.3: Sugerencias de variables -->
+      <div id="suggestions-section" class="bg-gradient-to-r from-teal-50 to-blue-50 border border-teal-200 rounded-lg p-6 hidden">
+        <div class="flex items-start gap-3 mb-4">
+          <svg class="w-6 h-6 text-teal-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+          <div class="flex-1">
+            <h3 class="font-semibold text-teal-900 mb-2">💡 Sugerencias Inteligentes</h3>
+            <p class="text-sm text-teal-800 mb-3">
+              Basándonos en el análisis de tu dataset, estas variables son las más adecuadas para clustering:
+            </p>
+            <div id="recommended-vars" class="space-y-2">
+              <!-- Se llenará dinámicamente -->
+            </div>
+            <button id="apply-suggestions-btn" class="mt-4 bg-teal-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-teal-700 transition-colors">
+              ✓ Aplicar Variables Sugeridas
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Selección de Variables -->
       <div id="variables-section" class="bg-white border border-slate-200 rounded-lg p-6 hidden">
         <h2 class="text-xl font-semibold text-slate-900 mb-4">
@@ -294,6 +315,8 @@ const seo = {
     const filename = sessionStorage.getItem('clustering_filename');
     const columnsRaw = sessionStorage.getItem('clustering_columns');
 
+    const API_URL = import.meta.env.PUBLIC_API_URL || 'http://localhost:8000';
+
     const dataset = datasetRaw ? JSON.parse(datasetRaw) : [];
     const numericColumns = columnsRaw ? JSON.parse(columnsRaw) : [];
 
@@ -306,6 +329,9 @@ const seo = {
       datasetInfo?.classList.remove('hidden');
       
       const filenameEl = document.getElementById('filename');
+      
+      // TAREA 1.3: Cargar sugerencias de variables
+      loadVariableSuggestions();
       const rowCountEl = document.getElementById('row-count');
       const columnCountEl = document.getElementById('column-count');
       const availableColumnsEl = document.getElementById('available-columns');
@@ -525,6 +551,69 @@ const seo = {
         }
         // Si isAutoMode = true, el backend calculará los parámetros óptimos
 
+        // TAREA 2.3: Validación preventiva antes de ejecutar
+        try {
+          const validationResponse = await fetch(`${API_URL}/validate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              dataset: dataset,
+              columns: numericColumns,
+              selectedColumns: selectedVars
+            })
+          });
+
+          if (validationResponse.ok) {
+            const validationData = await validationResponse.json();
+            
+            if (validationData.success && validationData.validation) {
+              const validation = validationData.validation;
+              
+              // Si hay errores críticos, mostrar y no continuar
+              if (!validation.can_proceed && validation.errors && validation.errors.length > 0) {
+                if (resultsContainer) {
+                  resultsContainer.className = 'bg-red-50 border border-red-200 rounded-lg p-6';
+                  resultsContainer.innerHTML = `
+                    <h3 class="font-semibold text-red-900 mb-3">❌ Error: No se puede continuar</h3>
+                    <div class="space-y-2 text-sm text-red-800">
+                      ${validation.errors.map((err: any) => `
+                        <div class="p-3 bg-red-100 rounded">
+                          <p class="font-medium">${err.message}</p>
+                          <p class="text-xs mt-1">${err.detail}</p>
+                        </div>
+                      `).join('')}
+                    </div>
+                    <div class="mt-4">
+                      <a href="/platform" class="inline-block bg-red-700 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-600">
+                        Volver a Cargar Datos
+                      </a>
+                    </div>
+                  `;
+                }
+                executeBtn.textContent = 'Ejecutar Análisis';
+                (executeBtn as HTMLButtonElement).disabled = false;
+                return;
+              }
+              
+              // Si hay advertencias, mostrarlas pero permitir continuar
+              if (validation.warnings && validation.warnings.length > 0) {
+                const proceed = confirm(
+                  `⚠️ Advertencias detectadas:\n\n${validation.warnings.map((w: any) => `• ${w.message}`).join('\n')}\n\n¿Deseas continuar de todas formas?`
+                );
+                
+                if (!proceed) {
+                  executeBtn.textContent = 'Ejecutar Análisis';
+                  (executeBtn as HTMLButtonElement).disabled = false;
+                  return;
+                }
+              }
+            }
+          }
+        } catch (validationError) {
+          console.error('Error en validación:', validationError);
+          // Continuar con el análisis si la validación falla
+        }
+
         executeBtn.textContent = 'Analizando...';
         (executeBtn as HTMLButtonElement).disabled = true;
         
@@ -534,14 +623,20 @@ const seo = {
         }
 
         try {
-          const response = await fetch('http://localhost:8000/analyze', {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 minutos timeout
+          
+          const response = await fetch(`${API_URL}/analyze`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               dataset: dataset,
               algorithm: algorithm,
               config: config
-            })
+            }),
+            signal: controller.signal
+          }).finally(() => {
+            clearTimeout(timeoutId);
           });
 
           if (!response.ok) {
@@ -594,35 +689,212 @@ const seo = {
             
             // Esperar 3 segundos antes de redirigir
             setTimeout(() => {
+              // Muestrear datos para evitar exceder límite de sessionStorage
+              const sampledData = sampleDataForStorage(result.results.data_with_clusters, 3000);
+              
               sessionStorage.setItem('clustering_results', JSON.stringify(result.results));
               sessionStorage.setItem('clustering_algorithm', algorithm);
               sessionStorage.setItem('clustering_selected_vars', JSON.stringify(selectedVars));
-              sessionStorage.setItem('clustering_data_with_labels', JSON.stringify(result.results.data_with_clusters));
+              sessionStorage.setItem('clustering_data_with_labels', JSON.stringify(sampledData));
               window.location.href = '/about';
             }, 3000);
           } else {
             // Modo manual: redirigir inmediatamente
+            // Muestrear datos para evitar exceder límite de sessionStorage
+            const sampledData = sampleDataForStorage(result.results.data_with_clusters, 3000);
+            
             sessionStorage.setItem('clustering_results', JSON.stringify(result.results));
             sessionStorage.setItem('clustering_algorithm', algorithm);
             sessionStorage.setItem('clustering_selected_vars', JSON.stringify(selectedVars));
-            sessionStorage.setItem('clustering_data_with_labels', JSON.stringify(result.results.data_with_clusters));
+            sessionStorage.setItem('clustering_data_with_labels', JSON.stringify(sampledData));
             window.location.href = '/about';
           }
 
-        } catch (error) {
+        } catch (error: any) {
           console.error('Error:', error);
+          
+          let errorMessage = 'Error desconocido';
+          if (error instanceof Error) {
+            errorMessage = error.message;
+            if (error.name === 'AbortError') {
+              errorMessage = 'El análisis tardó demasiado (timeout > 2 minutos). Intenta con un dataset más pequeño o reduce el número de columnas.';
+            }
+          }
+          
           if (resultsContainer) {
             resultsContainer.className = 'bg-red-50 border border-red-200 rounded-lg p-6';
             resultsContainer.innerHTML = `
               <h3 class="font-semibold text-red-900 mb-2">❌ Error en el Análisis</h3>
-              <p class="text-sm text-red-800">${error instanceof Error ? error.message : 'Error desconocido'}</p>
+              <p class="text-sm text-red-800">${errorMessage}</p>
               <p class="text-xs text-red-700 mt-2">Asegúrate de que el backend Python esté corriendo en http://localhost:8000</p>
+              ${error instanceof Error && error.stack ? `<details class="mt-2"><summary class="text-xs cursor-pointer">Detalles técnicos</summary><pre class="text-xs mt-1 overflow-auto">${error.stack}</pre></details>` : ''}
             `;
           }
           executeBtn.textContent = 'Ejecutar Análisis';
           (executeBtn as HTMLButtonElement).disabled = false;
         }
       });
+    }
+
+    // Función para reducir tamaño de datos para sessionStorage
+    function sampleDataForStorage(dataWithClusters: any, maxSamples: number = 3000) {
+      if (!dataWithClusters || !dataWithClusters.data || !dataWithClusters.labels) {
+        return dataWithClusters;
+      }
+      
+      const data = dataWithClusters.data;
+      const labels = dataWithClusters.labels;
+      const columns = dataWithClusters.columns;
+      
+      // Si los datos son menores al límite, devolver tal cual
+      if (data.length <= maxSamples) {
+        return dataWithClusters;
+      }
+      
+      // Muestrear manteniendo proporción por cluster
+      const clusterCounts: { [key: number]: number[] } = {};
+      labels.forEach((label: number, idx: number) => {
+        if (!clusterCounts[label]) {
+          clusterCounts[label] = [];
+        }
+        clusterCounts[label].push(idx);
+      });
+      
+      const sampledIndices: number[] = [];
+      const totalSamples = Math.min(maxSamples, data.length);
+      
+      // Calcular proporción de muestreo por cluster
+      Object.keys(clusterCounts).forEach(clusterLabel => {
+        const clusterIndices = clusterCounts[parseInt(clusterLabel)];
+        const clusterProportion = clusterIndices.length / data.length;
+        const clusterSamples = Math.max(1, Math.floor(totalSamples * clusterProportion));
+        
+        // Muestrear aleatoriamente del cluster
+        const shuffled = [...clusterIndices].sort(() => Math.random() - 0.5);
+        sampledIndices.push(...shuffled.slice(0, clusterSamples));
+      });
+      
+      // Si aún faltan muestras, agregar más aleatoriamente
+      if (sampledIndices.length < totalSamples) {
+        const remaining = totalSamples - sampledIndices.length;
+        const allIndices = Array.from({ length: data.length }, (_, i) => i);
+        const unusedIndices = allIndices.filter(idx => !sampledIndices.includes(idx));
+        const shuffled = unusedIndices.sort(() => Math.random() - 0.5);
+        sampledIndices.push(...shuffled.slice(0, remaining));
+      }
+      
+      // Ordenar índices para mantener orden
+      sampledIndices.sort((a, b) => a - b);
+      
+      return {
+        data: sampledIndices.map(idx => data[idx]),
+        labels: sampledIndices.map(idx => labels[idx]),
+        columns: columns,
+        sampleInfo: {
+          originalSize: data.length,
+          sampledSize: sampledIndices.length,
+          isSampled: true
+        }
+      };
+    }
+
+    // TAREA 1.3: Función para cargar sugerencias de variables
+    let suggestedVariables: string[] = [];
+
+    async function loadVariableSuggestions() {
+      try {
+        const response = await fetch(`${API_URL}/suggest-variables`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dataset: dataset,
+            columns: numericColumns,
+            maxVars: 5
+          })
+        });
+
+        if (!response.ok) {
+          console.error('Error al obtener sugerencias de variables');
+          return;
+        }
+
+        const result = await response.json();
+        
+        if (result.success && result.suggestions) {
+          const suggestions = result.suggestions;
+          suggestedVariables = suggestions.recommended || [];
+          
+          // Mostrar sección de sugerencias
+          const suggestionsSection = document.getElementById('suggestions-section');
+          const recommendedVarsDiv = document.getElementById('recommended-vars');
+          
+          if (suggestedVariables.length > 0 && recommendedVarsDiv) {
+            // Renderizar variables recomendadas
+            recommendedVarsDiv.innerHTML = suggestedVariables.map((varName) => {
+              const reason = suggestions.reasons[varName] || 'Variable recomendada para análisis';
+              return `
+                <div class="bg-white border border-teal-200 rounded-lg p-3">
+                  <div class="flex items-start gap-2">
+                    <svg class="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                      <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                    </svg>
+                    <div class="flex-1">
+                      <p class="font-semibold text-slate-900">${varName}</p>
+                      <p class="text-xs text-slate-600 mt-1">${reason}</p>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('');
+            
+            // Mostrar variables excluidas si existen
+            if (suggestions.excluded && Object.keys(suggestions.excluded).length > 0) {
+              const excludedHtml = `
+                <div class="mt-3 pt-3 border-t border-teal-200">
+                  <p class="text-xs font-medium text-slate-700 mb-2">Variables no recomendadas:</p>
+                  ${Object.entries(suggestions.excluded).map(([varName, reason]) => `
+                    <p class="text-xs text-slate-500">• <strong>${varName}</strong>: ${reason}</p>
+                  `).join('')}
+                </div>
+              `;
+              recommendedVarsDiv.innerHTML += excludedHtml;
+            }
+            
+            suggestionsSection?.classList.remove('hidden');
+            
+            // Botón para aplicar sugerencias
+            const applySuggestionsBtn = document.getElementById('apply-suggestions-btn');
+            applySuggestionsBtn?.addEventListener('click', () => {
+              applySuggestions();
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Error al cargar sugerencias:', error);
+        // No mostrar error al usuario, simplemente no mostrar sugerencias
+      }
+    }
+
+    function applySuggestions() {
+      // Deseleccionar todas las variables
+      const allCheckboxes = document.querySelectorAll('.variable-checkbox') as NodeListOf<HTMLInputElement>;
+      allCheckboxes.forEach(checkbox => {
+        checkbox.checked = false;
+      });
+      
+      // Seleccionar solo las sugeridas
+      suggestedVariables.forEach(varName => {
+        const checkbox = document.querySelector(`#var-${varName.replace(/[^a-zA-Z0-9]/g, '_')}`) as HTMLInputElement;
+        if (checkbox) {
+          checkbox.checked = true;
+        }
+      });
+      
+      // Actualizar contador
+      updateSelectedCount();
+      
+      // Scroll a la sección de variables
+      document.getElementById('variables-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   </script>
 </BaseLayout>
